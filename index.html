@@ -65,6 +65,8 @@
   <section id="tab-home">
     <h2>Welcome</h2>
     <p class="meta">Add your inventory, run matches, then review the tenders and leads we found for you.</p>
+    <div id="netMsg" class="meta"></div>
+    <div class="card tile" onclick="show('account')"><div><b>My Account</b><div class="meta">Plan, payment date and usage</div></div><span class="pill">Open</span></div>
     <div class="card tile" onclick="show('inventory')"><div><b>My Inventory</b><div class="meta" id="invCount">0 products</div></div><span class="pill">Open</span></div>
     <div class="card tile" onclick="show('matches')"><div><b>My Matches</b><div class="meta" id="matchCount">Empty until you run matches</div></div><span class="pill">Open</span></div>
     <div class="card tile" onclick="show('services')"><div><b>My Services</b><div class="meta" id="svcCount">0 services</div></div><span class="pill">Open</span></div>
@@ -107,6 +109,20 @@
     </div>
     <div class="section-title">Your products</div>
     <div id="invList"></div>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section id="tab-account" hidden>
+    <h2>My Account</h2>
+    <div class="card">
+      <div class="meta">Owner or business</div><b id="acOwner">-</b>
+      <div class="meta" style="margin-top:8px">Email</div><b id="acEmail">-</b>
+      <div class="meta" style="margin-top:8px">Plan</div><b id="acPlan">-</b>
+      <div class="meta" style="margin-top:8px">Paid until</div><b id="acPaid">-</b>
+      <div class="meta" style="margin-top:8px">Match runs</div><b id="acRuns">-</b>
+      <div class="meta" style="margin-top:8px">New match alerts</div><b id="acNotify">-</b>
+    </div>
+    <p class="meta">To change your contact details or plan, contact Alvin.</p>
   </section>
 
   <!-- SERVICES -->
@@ -159,6 +175,8 @@
   const BACKEND = '';
   const params = new URLSearchParams(location.search);
   const clientName = params.get('client') || 'Demo client';
+  const customer = params.get('customer') || '';
+  const token = params.get('token') || '';
   document.getElementById('biz').textContent = clientName;
   document.title = clientName + ' | Tender & Lead App';
   document.getElementById('who').textContent = BACKEND ? 'RaiTech Tender' : 'RaiTech Tender (demo mode)';
@@ -207,6 +225,7 @@
   }
 
   function renderInventory() {
+    if (liveReady) saveInv();
     const el = document.getElementById('invList');
     if (!inventory.length) { el.innerHTML = '<div class="empty">No products yet.</div>'; renderHome(); return; }
     el.innerHTML = '<div class="grid">' + inventory.map((p, i) => `
@@ -219,6 +238,7 @@
   }
 
   function renderServices() {
+    if (liveReady) saveSvc();
     const el = document.getElementById('svcList');
     if (!services.length) { el.innerHTML = '<div class="empty">No services yet.</div>'; renderHome(); return; }
     el.innerHTML = '<div class="grid">' + services.map((x, i) => `
@@ -296,6 +316,16 @@
   function runMatches() {
     const st = document.getElementById('runStatus');
     st.textContent = 'Running...';
+    if (BACKEND && liveReady) {
+      jsonp(Object.assign({ api: 1, op: 'run' }, base())).then(a => {
+        if (a.error) { st.textContent = a.error; return; }
+        matches = (a.matches || []).map(m => ({ product: m.product, title: m.title, buyer: m.buyer, date: m.date, strength: m.strength, link: m.link }));
+        st.textContent = 'Done: ' + matches.length + ' matches found.';
+        document.getElementById('runInfo').textContent = 'Last run ' + new Date().toLocaleString();
+        renderMatches(); renderHome(); show('matches');
+      }).catch(() => { st.textContent = 'Could not run matches. Check your connection.'; });
+      return;
+    }
     setTimeout(() => {
       const stamp = new Date().toLocaleString();
       st.textContent = 'Done: ' + matches.length + ' matches found.';
@@ -305,10 +335,62 @@
     }, 600);
   }
 
+  let liveReady = false;
+  function jsonp(params) {
+    return new Promise((resolve, reject) => {
+      const cbName = 'rt' + Date.now() + Math.floor(Math.random() * 1000);
+      const sc = document.createElement('script');
+      const qs = Object.entries(Object.assign({}, params, { callback: cbName })).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+      window[cbName] = (data) => { delete window[cbName]; sc.remove(); resolve(data); };
+      sc.onerror = () => { delete window[cbName]; sc.remove(); reject(new Error('offline')); };
+      sc.src = BACKEND + '?' + qs;
+      document.body.appendChild(sc);
+    });
+  }
+  function netNote(msg) { const el = document.getElementById('netMsg'); if (el) el.textContent = msg || ''; }
+  function base() { return { customer: customer, token: token }; }
+  function saveInv() {
+    jsonp(Object.assign({ api: 1, op: 'save', items: JSON.stringify(inventory.map(p => ({ product: p.product, keys: p.keys }))) }, base()))
+      .then(d => { if (d.error) netNote(d.error); })
+      .catch(() => netNote('Could not save your inventory. Check your connection.'));
+  }
+  function saveSvc() {
+    jsonp(Object.assign({ svc: 1, op: 'save', items: JSON.stringify(services.map(x => ({ service: x.service, keys: x.keys }))) }, base()))
+      .then(d => { if (d.error) netNote(d.error); })
+      .catch(() => netNote('Could not save your services. Check your connection.'));
+  }
+  function applyAccount(a) {
+    if (!a) return;
+    document.getElementById('acOwner').textContent = a.owner || '-';
+    document.getElementById('acEmail').textContent = a.email || '-';
+    document.getElementById('acPlan').textContent = a.plan || '-';
+    document.getElementById('acPaid').textContent = a.paidUntil || 'No end date set';
+    document.getElementById('acRuns').textContent = (a.runsUsed || '0') + ' of ' + (a.runsPerMonth || 'unlimited') + ' used this month';
+    document.getElementById('acNotify').textContent = a.notify || 'Not set';
+  }
+  async function loadLive() {
+    if (!BACKEND || !customer || !token) return;
+    try {
+      const a = await jsonp(Object.assign({ api: 1, op: 'get' }, base()));
+      if (a.error) { netNote(a.error); return; }
+      inventory = (a.inventory || []).map(p => ({ product: p.product, keys: p.keys }));
+      matches = (a.matches || []).map(m => ({ product: m.product, title: m.title, buyer: m.buyer, date: m.date, strength: m.strength, link: m.link }));
+      if (a.client) document.getElementById('biz').textContent = a.client;
+      const sv = await jsonp(Object.assign({ svc: 1, op: 'get' }, base()));
+      if (sv.error) { netNote(sv.error); return; }
+      services = sv.services || [];
+      applyAccount(sv.account);
+      renderInventory(); renderServices(); renderMatches(); renderHome();
+      liveReady = true;
+      netNote('');
+    } catch (e) { netNote('Could not reach your data. Check your connection.'); }
+  }
+
   renderInventory();
   renderServices();
   renderMatches();
   renderHome();
+  loadLive();
 </script>
 <script>
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
