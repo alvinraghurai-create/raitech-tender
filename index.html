@@ -67,6 +67,7 @@
     <p class="meta">Add your inventory, run matches, then review the tenders and leads we found for you.</p>
     <div class="card tile" onclick="show('inventory')"><div><b>My Inventory</b><div class="meta" id="invCount">0 products</div></div><span class="pill">Open</span></div>
     <div class="card tile" onclick="show('matches')"><div><b>My Matches</b><div class="meta" id="matchCount">Empty until you run matches</div></div><span class="pill">Open</span></div>
+    <div class="card tile" onclick="show('services')"><div><b>My Services</b><div class="meta" id="svcCount">0 services</div></div><span class="pill">Open</span></div>
     <div class="card tile" onclick="show('run')"><div><b>Run matches</b><div class="meta">Matches your inventory to open tenders and leads</div></div><span class="pill">Go</span></div>
     <div class="section-title">Next step</div>
     <div class="card"><p class="meta">Start with your inventory. Add products by hand, upload a list, or scan a photo of a list.</p><button class="btn" onclick="show('inventory')">Add inventory</button></div>
@@ -108,6 +109,22 @@
     <div id="invList"></div>
   </section>
 
+  <!-- SERVICES -->
+  <section id="tab-services" hidden>
+    <h2>My Services</h2>
+    <p class="meta">List the services you offer, such as installation, repairs, or maintenance. These are used to find tenders and leads that ask for them.</p>
+    <div class="section-title">Add a service</div>
+    <div class="card">
+      <label>Service name</label>
+      <input id="sName" placeholder="e.g. Fence installation">
+      <label>Keywords (comma separated)</label>
+      <input id="sKeys" placeholder="e.g. installation, fencing, erection">
+      <button class="btn" onclick="addService()">Add service</button>
+    </div>
+    <div class="section-title">Your services</div>
+    <div id="svcList"></div>
+  </section>
+
   <!-- RUN -->
   <section id="tab-run" hidden>
     <h2>Run matches</h2>
@@ -132,6 +149,7 @@
 <nav class="tabs">
   <button class="on" data-tab="home">Home</button>
   <button data-tab="inventory">Inventory</button>
+  <button data-tab="services">Services</button>
   <button data-tab="run">Run</button>
   <button data-tab="matches">Matches</button>
 </nav>
@@ -148,6 +166,9 @@
   let inventory = [
     { product: 'Fence panels', keys: 'fencing, perimeter, gates' },
     { product: 'Gate motors', keys: 'gate, motor, automatic' }
+  ];
+  let services = [
+    { service: 'Fence installation', keys: 'installation, fencing, erection' }
   ];
   let matches = [
     { product:'Fence panels', title:'Supply and installation of perimeter fencing and electric gates', buyer:'Test buyer', date:'15 Jan 2027', strength:'Strong match', link:'' },
@@ -167,6 +188,7 @@
 
   function renderHome() {
     document.getElementById('invCount').textContent = inventory.length + ' products';
+    document.getElementById('svcCount').textContent = services.length + ' services';
     document.getElementById('matchCount').textContent = matches.length ? matches.length + ' matches' : 'Empty until you run matches';
   }
 
@@ -195,6 +217,30 @@
       </div>`).join('') + '</div>';
     renderHome();
   }
+
+  function renderServices() {
+    const el = document.getElementById('svcList');
+    if (!services.length) { el.innerHTML = '<div class="empty">No services yet.</div>'; renderHome(); return; }
+    el.innerHTML = '<div class="grid">' + services.map((x, i) => `
+      <div class="card">
+        <h3>${esc(x.service)}</h3>
+        <div class="meta">Keywords: ${esc(x.keys)}</div>
+        <div style="margin-top:8px"><button class="btn ghost small" onclick="removeService(${i})">Remove</button></div>
+      </div>`).join('') + '</div>';
+    renderHome();
+  }
+
+  function addService() {
+    const n = document.getElementById('sName').value.trim();
+    const k = document.getElementById('sKeys').value.trim();
+    if (!n) return;
+    services.push({ service: n, keys: k });
+    document.getElementById('sName').value = '';
+    document.getElementById('sKeys').value = '';
+    renderServices();
+  }
+
+  function removeService(i) { services.splice(i, 1); renderServices(); }
 
   function addProduct() {
     const p = document.getElementById('pName').value.trim();
@@ -260,6 +306,7 @@
   }
 
   renderInventory();
+  renderServices();
   renderMatches();
   renderHome();
 </script>
