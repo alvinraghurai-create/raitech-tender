@@ -111,6 +111,26 @@
     <div id="invList"></div>
   </section>
 
+  <!-- SIGN UP (invite link) -->
+  <section id="tab-signup" hidden>
+    <h2>Create your account</h2>
+    <p class="meta">Fill in your details. Your tender and lead matches will be set up straight away.</p>
+    <div class="card">
+      <label>Business or owner name</label>
+      <input id="suName">
+      <label>Email</label>
+      <input id="suEmail" type="email">
+      <label>WhatsApp number</label>
+      <input id="suWhats" placeholder="e.g. 592 600 0000">
+      <label>Phone number</label>
+      <input id="suPhone">
+      <label>Address</label>
+      <input id="suAddr">
+      <button class="btn" onclick="doSignup()">Create my account</button>
+      <div class="status" id="suMsg"></div>
+    </div>
+  </section>
+
   <!-- ACCOUNT -->
   <section id="tab-account" hidden>
     <h2>My Account</h2>
@@ -177,6 +197,7 @@
   const clientName = params.get('client') || 'Demo client';
   const customer = params.get('customer') || '';
   const token = params.get('token') || '';
+  const invite = params.get('invite') || '';
   document.getElementById('biz').textContent = clientName;
   document.title = clientName + ' | Tender & Lead App';
   document.getElementById('who').textContent = BACKEND ? 'RaiTech Tender' : 'RaiTech Tender (demo mode)';
@@ -335,6 +356,27 @@
     }, 600);
   }
 
+  function doSignup() {
+    const msg = document.getElementById('suMsg');
+    const name = document.getElementById('suName').value.trim();
+    const email = document.getElementById('suEmail').value.trim();
+    if (!name || !email) { msg.textContent = 'Please enter your name and email.'; return; }
+    msg.textContent = 'Creating your account...';
+    jsonp({ signup: 1, invite: invite, name: name, email: email,
+            whatsapp: document.getElementById('suWhats').value.trim(),
+            phone: document.getElementById('suPhone').value.trim(),
+            address: document.getElementById('suAddr').value.trim() })
+      .then(d => {
+        if (d.error) { msg.textContent = d.error; return; }
+        const url = new URL(location.href);
+        url.searchParams.delete('invite');
+        url.searchParams.set('customer', d.customer);
+        url.searchParams.set('token', d.token);
+        url.searchParams.set('client', name);
+        location.href = url.toString();
+      })
+      .catch(() => { msg.textContent = 'Could not create your account. Check your connection and try again.'; });
+  }
   let liveReady = false;
   function jsonp(params) {
     return new Promise((resolve, reject) => {
@@ -391,6 +433,7 @@
   renderMatches();
   renderHome();
   loadLive();
+  if (invite && !customer) { document.querySelector('nav.tabs').hidden = true; show('signup'); }
 </script>
 <script>
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
