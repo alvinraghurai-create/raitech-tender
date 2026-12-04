@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaiTech Tender</title>
+<meta name="theme-color" content="#0f7b5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RaiTech Tender">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root { --brand:#0f7b5f; --ink:#1d2530; --muted:#5b6672; --line:#e3e8ee; --bg:#f4f6f8; --warn:#b2441d; --warnbg:#fdeee8; --okbg:#e7f5ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 18px; }
+  header h1 { font-size:18px; margin:0; font-weight:700; }
+  header small { opacity:.85; font-size:12px; }
+  nav.tabs { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid var(--line); z-index:5; }
+  nav.tabs button { flex:1; border:0; background:none; padding:12px 4px; font-size:13px; color:var(--muted); cursor:pointer; }
+  nav.tabs button.on { color:var(--brand); font-weight:700; }
+  main { padding:16px; padding-bottom:90px; max-width:1100px; margin:0 auto; }
+  h2 { font-size:18px; margin:6px 0 12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card h3 { font-size:15px; margin:0 0 6px; }
+  .tile { display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  .tile b { font-size:15px; }
+  .meta { font-size:13px; color:var(--muted); margin:2px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:3px 9px; border-radius:8px; background:var(--okbg); color:var(--brand); margin-top:6px; }
+  .tag.warn { background:var(--warnbg); color:var(--warn); }
+  .btn { display:inline-block; border:0; background:var(--brand); color:#fff; padding:12px 16px; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; text-align:center; }
+  .btn.ghost { background:#fff; color:var(--brand); border:1.5px solid var(--brand); }
+  .btn.big { width:100%; padding:20px; font-size:19px; background:#e4572e; }
+  .btn.small { padding:7px 12px; font-size:13px; }
+  .btn:disabled { background:#c5ced8; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input { width:100%; padding:11px; border:1px solid #cfd6de; border-radius:10px; font-size:15px; margin:4px 0 10px; }
+  label { font-size:13px; color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:28px 10px; border:1.5px dashed #c5ced8; border-radius:12px; }
+  .status { font-size:14px; margin:10px 0; min-height:20px; }
+  .grid { display:grid; grid-template-columns:1fr; gap:12px; }
+  .pill { font-size:12px; color:var(--muted); }
+  .section-title { font-size:12px; color:var(--brand); font-weight:700; letter-spacing:.4px; text-transform:uppercase; margin:14px 0 6px; }
+  @media (min-width:900px) {
+    nav.tabs { top:0; bottom:0; right:auto; width:200px; flex-direction:column; border-top:0; border-right:1px solid var(--line); padding-top:80px; }
+    nav.tabs button { text-align:left; padding:14px 22px; font-size:15px; }
+    nav.tabs button.on { background:var(--okbg); }
+    header { padding-left:230px; }
+    main { margin-left:200px; padding-bottom:30px; }
+    .grid { grid-template-columns:1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="biz">Client name</h1>
+  <small id="who">RaiTech Tender</small>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="tab-home">
+    <h2>Welcome</h2>
+    <p class="meta">Add your inventory, run matches, then review the tenders and leads we found for you.</p>
+    <div class="card tile" onclick="show('inventory')"><div><b>My Inventory</b><div class="meta" id="invCount">0 products</div></div><span class="pill">Open</span></div>
+    <div class="card tile" onclick="show('matches')"><div><b>My Matches</b><div class="meta" id="matchCount">Empty until you run matches</div></div><span class="pill">Open</span></div>
+    <div class="card tile" onclick="show('run')"><div><b>Run matches</b><div class="meta">Matches your inventory to open tenders and leads</div></div><span class="pill">Go</span></div>
+    <div class="section-title">Next step</div>
+    <div class="card"><p class="meta">Start with your inventory. Add products by hand, upload a list, or scan a photo of a list.</p><button class="btn" onclick="show('inventory')">Add inventory</button></div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section id="tab-inventory" hidden>
+    <h2>My Inventory</h2>
+    <div class="section-title">Option A: Quick form</div>
+    <div class="card">
+      <label>Product name</label>
+      <input id="pName" placeholder="e.g. Fence panels">
+      <label>Keywords (comma separated)</label>
+      <input id="pKeys" placeholder="e.g. fencing, perimeter, gates">
+      <button class="btn" onclick="addProduct()">Add product</button>
+    </div>
+    <div class="section-title">Option B: Upload a list</div>
+    <div class="card">
+      <p class="meta">Use our template so the columns line up (Product, Keywords), save as CSV, then choose it here.</p>
+      <div class="row">
+        <button class="btn ghost small" onclick="downloadTemplate()">Show template</button>
+        <input type="file" accept=".csv" onchange="uploadList(this)" style="width:auto;margin:0">
+      </div>
+      <div class="status" id="uploadStatus"></div>
+    </div>
+    <div class="section-title">Option C: Scan a list</div>
+    <div class="card">
+      <p class="meta">Take a photo of a printed or handwritten list. We read the text, then you check each line.</p>
+      <input type="file" accept="image/*" onchange="ocrList(this)">
+      <div class="status" id="ocrStatus"></div>
+    </div>
+    <div class="section-title">Premium</div>
+    <div class="card">
+      <b>Find buyers from a photo</b>
+      <p class="meta">Take a photo of a product and see which open tenders want it. Price to be decided.</p>
+      <button class="btn" disabled>Coming soon</button>
+    </div>
+    <div class="section-title">Your products</div>
+    <div id="invList"></div>
+  </section>
+
+  <!-- RUN -->
+  <section id="tab-run" hidden>
+    <h2>Run matches</h2>
+    <div class="card">
+      <p class="meta">Nothing is scraped when you tap Run. It only matches against tenders and leads already collected.</p>
+      <button class="btn big" onclick="runMatches()">RUN MATCHES</button>
+      <div class="status" id="runStatus"></div>
+    </div>
+  </section>
+
+  <!-- MATCHES -->
+  <section id="tab-matches" hidden>
+    <h2>My Matches</h2>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn ghost small" onclick="show('run')">Run again</button>
+      <span class="pill" id="runInfo"></span>
+    </div>
+    <div class="grid" id="matchList"></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-tab="home">Home</button>
+  <button data-tab="inventory">Inventory</button>
+  <button data-tab="run">Run</button>
+  <button data-tab="matches">Matches</button>
+</nav>
+
+<script>
+  // Set BACKEND to the web app URL when it is live. Empty = demo data.
+  const BACKEND = '';
+  const params = new URLSearchParams(location.search);
+  const clientName = params.get('client') || 'Demo client';
+  document.getElementById('biz').textContent = clientName;
+  document.title = clientName + ' | Tender & Lead App';
+  document.getElementById('who').textContent = BACKEND ? 'RaiTech Tender' : 'RaiTech Tender (demo mode)';
+
+  let inventory = [
+    { product: 'Fence panels', keys: 'fencing, perimeter, gates' },
+    { product: 'Gate motors', keys: 'gate, motor, automatic' }
+  ];
+  let matches = [
+    { product:'Fence panels', title:'Supply and installation of perimeter fencing and electric gates', buyer:'Test buyer', date:'15 Jan 2027', strength:'Strong match', link:'' },
+    { product:'Spear-top picket fence', title:'Supply and installation of perimeter fencing and electric gates', buyer:'Test buyer', date:'15 Jan 2027', strength:'Strong match', link:'' },
+    { product:'Fence and gate installation', title:'Supply and installation of perimeter fencing and electric gates', buyer:'Test buyer', date:'15 Jan 2027', strength:'Possible match', link:'' }
+  ];
+
+  function show(name) {
+    document.querySelectorAll('main > section').forEach(s => s.hidden = true);
+    document.getElementById('tab-' + name).hidden = false;
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  function renderHome() {
+    document.getElementById('invCount').textContent = inventory.length + ' products';
+    document.getElementById('matchCount').textContent = matches.length ? matches.length + ' matches' : 'Empty until you run matches';
+  }
+
+  function renderMatches() {
+    const el = document.getElementById('matchList');
+    if (!matches.length) { el.innerHTML = '<div class="empty">No matches yet. Add inventory, then tap Run matches.</div>'; return; }
+    el.innerHTML = matches.map(m => `
+      <div class="card">
+        <h3>${esc(m.title)}</h3>
+        <div class="meta">Product: ${esc(m.product)}</div>
+        <div class="meta">Buyer: ${esc(m.buyer)}</div>
+        <div class="meta">Deadline: ${esc(m.date)}</div>
+        <span class="tag ${m.strength === 'Strong match' ? '' : 'warn'}">${esc(m.strength)}</span>
+        <div style="margin-top:10px">${m.link ? `<a class="btn small" href="${esc(m.link)}" target="_blank">Open tender</a>` : '<span class="pill">No link yet</span>'}</div>
+      </div>`).join('');
+  }
+
+  function renderInventory() {
+    const el = document.getElementById('invList');
+    if (!inventory.length) { el.innerHTML = '<div class="empty">No products yet.</div>'; renderHome(); return; }
+    el.innerHTML = '<div class="grid">' + inventory.map((p, i) => `
+      <div class="card">
+        <h3>${esc(p.product)}</h3>
+        <div class="meta">Keywords: ${esc(p.keys)}</div>
+        <div style="margin-top:8px"><button class="btn ghost small" onclick="removeProduct(${i})">Remove</button></div>
+      </div>`).join('') + '</div>';
+    renderHome();
+  }
+
+  function addProduct() {
+    const p = document.getElementById('pName').value.trim();
+    const k = document.getElementById('pKeys').value.trim();
+    if (!p) return;
+    inventory.push({ product: p, keys: k });
+    document.getElementById('pName').value = '';
+    document.getElementById('pKeys').value = '';
+    renderInventory();
+  }
+
+  function removeProduct(i) { inventory.splice(i, 1); renderInventory(); }
+
+  function downloadTemplate() {
+    document.getElementById('uploadStatus').innerHTML = 'Copy this into a file named inventory.csv:<br><code>Product,Keywords<br>Fence panels,"fencing, perimeter, gates"</code>';
+  }
+
+  function uploadList(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = String(reader.result).split(/\r?\n/).filter(l => l.trim());
+      let added = 0;
+      lines.slice(1).forEach(l => {
+        const [product, ...rest] = l.split(',');
+        if (product && product.trim()) { inventory.push({ product: product.trim(), keys: rest.join(',').trim() }); added++; }
+      });
+      document.getElementById('uploadStatus').textContent = 'Added ' + added + ' products.';
+      renderInventory();
+    };
+    reader.readAsText(file);
+  }
+
+  function ocrList(input) { readImage(input.files[0]); }
+
+  async function readImage(file) {
+    const st = document.getElementById('ocrStatus');
+    if (!file) return;
+    if (!window.Tesseract) { st.textContent = 'Scanning could not load. Check your internet connection and try again.'; return; }
+    st.textContent = 'Reading the photo...';
+    try {
+      const result = await Tesseract.recognize(file, 'eng');
+      const lines = result.data.text.split(/\n/).map(l => l.trim()).filter(l => l.length > 2);
+      lines.forEach(l => inventory.push({ product: l.replace(/\s+/g, ' '), keys: '' }));
+      st.textContent = 'Added ' + lines.length + ' lines. Check each product and remove any that are wrong.';
+      renderInventory();
+    } catch (e) {
+      st.textContent = 'Could not read that photo. Try a clearer, straight-on picture.';
+    }
+  }
+
+  function runMatches() {
+    const st = document.getElementById('runStatus');
+    st.textContent = 'Running...';
+    setTimeout(() => {
+      const stamp = new Date().toLocaleString();
+      st.textContent = 'Done: ' + matches.length + ' matches found.';
+      document.getElementById('runInfo').textContent = 'Last run ' + stamp;
+      renderMatches();
+      show('matches');
+    }, 600);
+  }
+
+  renderInventory();
+  renderMatches();
+  renderHome();
+</script>
+<script>
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+</script>
+</body>
+</html>
